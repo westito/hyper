@@ -156,12 +156,47 @@ impl fmt::Debug for Protocol {
 /// ```
 ///
 /// [`preserve_header_case`]: /client/struct.Client.html#method.preserve_header_case
+///
+/// A client request that carries this map in its extensions is written on an
+/// HTTP/1 connection with each header name spelled as recorded here (see
+/// [`HeaderCaseMap::from_spellings`]).
+// Patch: public, so a client can send header names with mixed casing.
+// Upstream keeps the type crate-private. See `PATCH.md`.
 #[cfg(all(any(feature = "client", feature = "server"), feature = "http1"))]
 #[derive(Clone, Debug)]
-pub(crate) struct HeaderCaseMap(HeaderMap<Bytes>);
+pub struct HeaderCaseMap(HeaderMap<Bytes>);
 
 #[cfg(all(any(feature = "client", feature = "server"), feature = "http1"))]
 impl HeaderCaseMap {
+    /// Builds a map from `(name, spelling)` pairs, in order.
+    ///
+    /// When a request carrying the map in its extensions is encoded on an
+    /// HTTP/1 connection, the n-th value of a header name is written with the
+    /// n-th spelling recorded for that name; a name without a spelling keeps
+    /// the connection's default casing.
+    ///
+    /// The encoder writes a spelling's bytes raw as the field name, so only a
+    /// spelling that equals its name ASCII case-insensitively is kept; any
+    /// other is replaced by the name itself (lowercase), which keeps the
+    /// positions of the name's later spellings and never writes a different
+    /// or malformed field name.
+    #[cfg(feature = "client")]
+    pub fn from_spellings<I>(spellings: I) -> Self
+    where
+        I: IntoIterator<Item = (HeaderName, Bytes)>,
+    {
+        let mut map = Self::default();
+        for (name, spelling) in spellings {
+            let spelling = if spelling.eq_ignore_ascii_case(name.as_str().as_bytes()) {
+                spelling
+            } else {
+                Bytes::copy_from_slice(name.as_str().as_bytes())
+            };
+            map.append(name, spelling);
+        }
+        map
+    }
+
     /// Returns a view of all spellings associated with that header name,
     /// in the order they were found.
     #[cfg(feature = "client")]
