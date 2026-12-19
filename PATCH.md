@@ -1,6 +1,6 @@
 # Patched hyper
 
-Branch `header-case-map-1.11.0`: upstream release **v1.11.0** plus the patch below. Consumers
+Branch `header-case-map-1.13.1`: upstream release **v1.13.1** plus the patch below. Consumers
 wire it in from their workspace root:
 
 ```toml
